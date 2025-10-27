@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>beanlette - Dynamic Gallery</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Tailwind CSS를 사용하지만, 동적 효과를 위해 커스텀 CSS를 추가합니다. */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', monospace;
+            overflow: hidden; /* 스크롤바 제거 */
+            cursor: default;
+        }
+
+        /* 1. 패럴랙스 배경 컨테이너 */
+        #background-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            z-index: -1; /* 가장 뒤로 */
+        }
+
+        /* 1-1. 배경 이미지 스타일 (마우스에 따라 움직일 요소) */
+        #background-image {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 120%; /* 100%보다 크게 설정하여 움직일 공간 확보 */
+            height: 120%;
+            background-image: url('https://placehold.co/1920x1080/000000/cccccc?text=Forest+Background'); /* 실제 배경 이미지 경로로 변경해주세요 */
+            background-size: cover;
+            background-position: center;
+            transition: transform 0.5s ease-out; /* 부드러운 움직임 */
+            transform: translate(-50%, -50%);
+        }
+        
+        /* 2. 이미지 그리드 컨테이너 (떠다니는 이미지들의 부모) */
+        #image-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* 클릭을 통과시켜 배경 요소의 마우스 이벤트가 동작하도록 함 */
+            z-index: 5;
+        }
+
+        /* 2-1. 떠다니는 개별 이미지 아이템 */
+        .image-item {
+            position: absolute;
+            width: 150px;
+            height: auto;
+            border: 1px solid #ffffff; 
+            padding: 3px; 
+            background: rgba(255, 255, 255, 0.05);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+            text-align: center;
+            transition: transform 0.5s ease-out;
+            cursor: pointer;
+            pointer-events: auto; /* 이미지 자체는 클릭 가능하게 설정 */
+            user-select: none;
+        }
+
+        .image-item:hover {
+            box-shadow: 0 0 20px rgba(135, 206, 250, 0.5); /* 마우스 오버 시 푸른 빛 */
+        }
+
+        .image-item img {
+            display: block;
+            width: 100%;
+            height: auto;
+            object-fit: cover;
+            filter: brightness(1.1) contrast(1.1); 
+        }
+
+        .image-item p {
+            margin: 5px 0 0;
+            font-size: 0.75rem;
+            line-height: 1.2;
+            word-break: break-word;
+            color: #fff;
+        }
+
+        .for-sale {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: #f00; 
+            color: #fff;
+            padding: 2px 5px;
+            font-size: 0.6em;
+            text-transform: lowercase;
+            border: 1px solid #fff;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+            transform: rotate(5deg);
+        }
+
+        /* 3. 모달 (이미지 확대 팝업) */
+        #modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(0, 0, 0, 0.9);
+            display: none; /* 기본적으로 숨김 */
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+
+        #modal-content {
+            position: relative;
+            max-width: 90%;
+            max-height: 90%;
+        }
+
+        #modal-image {
+            max-width: 100%;
+            max-height: 100%;
+            border: 5px solid white;
+        }
+
+        #modal-title {
+            color: white;
+            text-align: center;
+            margin-top: 10px;
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+<body class="bg-black text-white">
+
+    <!-- 1. 패럴랙스 배경 -->
+    <div id="background-container">
+        <div id="background-image"></div>
+    </div>
+    
+    <!-- 2. 중앙 헤더 (고정) -->
+    <div class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center z-10">
+        <h1 class="text-6xl font-extrabold tracking-widest mb-2" style="font-size: 3rem;">beanlette</h1>
+        <div class="social-links text-sm">
+            <a href="#" class="mx-1 hover:text-gray-400">twitter</a> / 
+            <a href="#" class="mx-1 hover:text-gray-400">instagram</a> / 
+            <a href="#" class="mx-1 hover:text-gray-400">vk</a> / 
+            <a href="#" class="mx-1 hover:text-gray-400">email</a> / 
+            <a href="#" class="mx-1 hover:text-gray-400">etc.</a>
+        </div>
+    </div>
+    
+    <!-- 3. 이미지 그리드 컨테이너 -->
+    <div id="image-grid">
+        <!-- 이미지 아이템들은 JS에 의해 동적으로 생성됩니다. -->
+    </div>
+
+    <!-- 4. 모달 창 -->
+    <div id="modal" onclick="closeModal()">
+        <div id="modal-content" onclick="event.stopPropagation()">
+            <img id="modal-image" src="" alt="Enlarged Image">
+            <div id="modal-title"></div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase 설정 (사용하지 않으므로 빈 값 유지)
+        const __app_id = 'dynamic-gallery-app'; 
+        const __firebase_config = '{}';
+        const __initial_auth_token = undefined;
+        
+        // 이미지 데이터 목록
+        // image_url과 title을 실제 값으로 변경해주세요.
+        const artworks = [
+            { id: 1, title: "rasato_cherry_style", url: "https://placehold.co/150x150/505050/ffffff?text=ART+1" },
+            { id: 2, title: "doesn't_have_to_make_much_sense...", url: "https://placehold.co/150x150/404040/ffffff?text=ART+2", sale: true },
+            { id: 3, title: "fish_light_3", url: "https://placehold.co/150x150/303030/ffffff?text=ART+3" },
+            { id: 4, title: "oakspirit", url: "https://placehold.co/150x150/202020/ffffff?text=ART+4", sale: true },
+            { id: 5, title: "moos_sit_7", url: "https://placehold.co/150x150/606060/ffffff?text=ART+5", sale: true },
+            { id: 6, title: "oh_2", url: "https://placehold.co/150x150/707070/ffffff?text=ART+6", sale: true },
+            { id: 7, title: "jyucyo_socii_1_FINAL_MAYBE", url: "https://placehold.co/150x150/808080/ffffff?text=ART+7", sale: true },
+            { id: 8, title: "re_displace_4", url: "https://placehold.co/150x150/909090/ffffff?text=ART+8" },
+            { id: 9, title: "miku_interpolate_do_u_recognize...", url: "https://placehold.co/150x150/101010/ffffff?text=ART+9" },
+            { id: 10, title: "flitter1", url: "https://placehold.co/150x150/A0A0A0/ffffff?text=ART+10", sale: true },
+            { id: 11, title: "haribee_nya", url: "https://placehold.co/150x150/B0B0B0/ffffff?text=ART+11" },
+            { id: 12, title: "steam_point_5", url: "https://placehold.co/150x150/C0C0C0/ffffff?text=ART+12", sale: true },
+            { id: 13, title: "phrnt2_daisy", url: "https://placehold.co/150x150/D0D0D0/ffffff?text=ART+13", sale: true },
+            { id: 14, title: "chryo_chan_3", url: "https://placehold.co/150x150/E0E0E0/ffffff?text=ART+14" },
+        ];
+
+        const grid = document.getElementById('image-grid');
+        const modal = document.getElementById('modal');
+        const modalImage = document.getElementById('modal-image');
+        const modalTitle = document.getElementById('modal-title');
+        const bgImage = document.getElementById('background-image');
+
+        // 이미지 생성 및 초기 위치 설정
+        function initializeGallery() {
+            artworks.forEach(art => {
+                const item = document.createElement('div');
+                item.className = 'image-item';
+                item.style.width = (Math.random() * 50 + 100) + 'px'; // 100px ~ 150px 랜덤 크기
+                
+                // 초기 위치 랜덤 설정 (화면 가장자리 밖으로 나가지 않도록 제한)
+                let initialX = Math.random() * (window.innerWidth - 200) + 100;
+                let initialY = Math.random() * (window.innerHeight - 200) + 100;
+                
+                item.style.left = initialX + 'px';
+                item.style.top = initialY + 'px';
+                
+                // 미세한 움직임을 위한 초기 변환값 설정 (각 아이템마다 독립적으로 움직임)
+                item.dataset.translateX = (Math.random() * 20 - 10); // -10 ~ 10px
+                item.dataset.translateY = (Math.random() * 20 - 10); // -10 ~ 10px
+                item.dataset.speedX = (Math.random() * 0.05 + 0.01) * (Math.random() > 0.5 ? 1 : -1); // 움직이는 속도 (느리게)
+                item.dataset.speedY = (Math.random() * 0.05 + 0.01) * (Math.random() > 0.5 ? 1 : -1);
+
+                item.innerHTML = `
+                    <img src="${art.url}" alt="${art.title}" data-full-url="${art.url}">
+                    <p>${art.title}</p>
+                    ${art.sale ? '<div class="for-sale">for sale</div>' : ''}
+                `;
+
+                // 클릭 이벤트 리스너 추가 (모달 열기)
+                item.addEventListener('click', () => openModal(art.url, art.title));
+
+                grid.appendChild(item);
+            });
+        }
+
+        // 2. 이미지 떠다니는 애니메이션 루프
+        let animationFrameId = null;
+        function floatImages() {
+            const time = Date.now() * 0.001;
+            document.querySelectorAll('.image-item').forEach(item => {
+                const speedX = parseFloat(item.dataset.speedX);
+                const speedY = parseFloat(item.dataset.speedY);
+                const initialX = parseFloat(item.dataset.translateX);
+                const initialY = parseFloat(item.dataset.translateY);
+                
+                // Math.sin 함수를 사용하여 부드럽게 반복되는 움직임 생성
+                const moveX = initialX + Math.sin(time * speedX) * 10;
+                const moveY = initialY + Math.cos(time * speedY) * 10;
+
+                // 마우스 패럴랙스 효과를 위해 CSS transform 속성 업데이트
+                item.style.transform = `translate(${moveX}px, ${moveY}px)`;
+            });
+            animationFrameId = requestAnimationFrame(floatImages);
+        }
+
+        // 1. 배경 패럴랙스 효과 (마우스 따라가기)
+        window.addEventListener('mousemove', (e) => {
+            const mouseX = e.clientX;
+            const mouseY = e.clientY;
+
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+
+            // 마우스 위치에 따라 배경 이미지를 반대 방향으로 이동 (패럴랙스)
+            const offsetX = (mouseX - centerX) * -0.05; // -0.05: 배경 이동 강도 (숫자가 작을수록 느리게)
+            const offsetY = (mouseY - centerY) * -0.05;
+
+            // 배경 이미지의 transform 업데이트
+            bgImage.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
+        });
+
+        // 3. 모달 열기/닫기 함수
+        function openModal(url, title) {
+            modalImage.src = url;
+            modalTitle.textContent = title;
+            modal.style.display = 'flex';
+            
+            // 모달이 열리면 이미지 애니메이션 중지 (선택 사항)
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+            
+            // 모달이 닫히면 이미지 애니메이션 다시 시작
+            if (animationFrameId === null) {
+                floatImages();
+            }
+        }
+
+        // 초기화
+        window.onload = function() {
+            initializeGallery();
+            floatImages(); // 이미지 떠다니기 시작
+        };
+
+        // ESC 키로 모달 닫기
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.style.display === 'flex') {
+                closeModal();
+            }
+        });
+
+    </script>
+</body>
+</html>
